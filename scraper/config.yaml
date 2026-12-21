@@ -1,18 +1,28 @@
 # 租屋雷達設定檔
 price:
-  min: 12000
-  max: 18500
+  min: 6000
+  max: 12500
 
-# 591 的 region/section 代碼（2026-10 實測）
+# 591 的 region/section 代碼（2026-12 從 591 前端設定檔核對）
 districts:
+  - { name: 中和, city: 新北市, region: 3, section: 38 }
+  - { name: 永和, city: 新北市, region: 3, section: 37 }
   - { name: 板橋, city: 新北市, region: 3, section: 26 }
-  - { name: 萬華, city: 台北市, region: 1, section: 6 }
-  - { name: 三重, city: 新北市, region: 3, section: 43 }
   - { name: 新莊, city: 新北市, region: 3, section: 44 }
+  - { name: 三重, city: 新北市, region: 3, section: 43 }
+  - { name: 蘆洲, city: 新北市, region: 3, section: 47 }
   - { name: 中正, city: 台北市, region: 1, section: 1 }
+  - { name: 大同, city: 台北市, region: 1, section: 2 }
   - { name: 中山, city: 台北市, region: 1, section: 3 }
-  # 中和只收靠近板橋的：距板新站 2 公里內（中原站、環球、員山路一帶）。座標還不精確的先隱藏。
-  - { name: 中和, city: 新北市, region: 3, section: 38, near: { label: 板橋, points: [[25.014491, 121.472212]], max_km: 2.0 } }
+  # 想只收某區靠近某點的物件，可加 near，例：
+  # - { name: 中和, ..., near: { label: 板橋, points: [[25.014491, 121.472212]], max_km: 2.0 } }
+
+# 必備條件。591 直接用網站的篩選（option=icebox、other=cook、other=has_outdoor_window；
+# 591 的「有戶外窗」只給套房類，整層住家視為有窗）；PTT／FB 要內文有提到才收。
+must_have:
+  fridge: true    # 冰箱
+  window: true    # 對外窗
+  cook: true      # 可開伙
 
 rent591:
   kinds: [1, 2]          # 1 整層住家、2 獨立套房

@@ -18,7 +18,7 @@ import yaml
 from . import store
 from .geocode import Geocoder, haversine_m, nearest_station, station_by_name
 from .models import Listing
-from .normalize import subsidy_hits
+from .normalize import NAME_ZH, must_missing, subsidy_hits
 from .notify import notify_new, send
 from .sources import SourceBlocked, SourceSkipped, fb_mail, ptt, rent591
 
@@ -93,6 +93,29 @@ def main(argv: list[str] | None = None) -> int:
     for k in dropped:
         del existing[k]
     new_items = [l for l in new_items if l.district in wanted]
+
+    # 價格與必備條件（冰箱／對外窗／可開伙）：591 要是用目前條件篩過的查詢抓到的；PTT／FB 看內文
+    pmin, pmax = int(cfg["price"]["min"]), int(cfg["price"]["max"])
+    must = cfg.get("must_have") or {}
+    need = {k for k, v in must.items() if v}
+    def fails(l: Listing) -> str | None:
+        if l.price and not (pmin <= l.price <= pmax):
+            return "價格"
+        if not need:
+            return None
+        if l.source == "rent591":
+            return None if need <= set(l.extra.get("must_591") or []) else "必備條件"
+        miss = must_missing(" ".join([l.title or "", " ".join(l.tags), l.raw_text or ""]), l.kind, must)
+        return "缺" + "、".join(NAME_ZH.get(m, m) for m in miss) if miss else None
+    reasons: dict[str, int] = {}
+    for k in list(existing):
+        r = fails(existing[k])
+        if r:
+            reasons[r] = reasons.get(r, 0) + 1
+            del existing[k]
+    new_items = [l for l in new_items if l.id in existing]
+    if reasons:
+        log("不符條件移除：" + "、".join(f"{k} {v} 筆" for k, v in reasons.items()))
     log(f"合併後 {len(existing)} 筆，新增 {len(new_items)} 筆" + (f"，移除不在設定區域 {len(dropped)} 筆" if dropped else ""))
 
     # 補座標與最近捷運站

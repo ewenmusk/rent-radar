@@ -238,7 +238,23 @@ def fetch_detail(session: creq.Session, hid: int) -> dict:
 
 # ---------- 主入口 ----------
 
-def build_queries(cfg: dict, districts: list[dict], price: dict) -> list[str]:
+def must_params(must: dict, kind: int) -> str:
+    """必備條件轉成 591 列表的篩選參數（2026-12 從 591 前端設定檔核對）。"""
+    other, option = [], []
+    if must.get("cook"):
+        other.append("cook")
+    if must.get("window") and kind != 1:   # 「有戶外窗」只給套房／雅房；整層住家視為有窗
+        other.append("has_outdoor_window")
+    if must.get("fridge"):
+        option.append("icebox")
+    return (f"&other={','.join(other)}" if other else "") + (f"&option={','.join(option)}" if option else "")
+
+
+def must_keys(must: dict) -> list[str]:
+    return sorted(k for k, v in (must or {}).items() if v)
+
+
+def build_queries(cfg: dict, districts: list[dict], price: dict, must: dict | None = None) -> list[str]:
     """每個 (region, kind) 一組查詢；section 可逗號多值，kind 不行（實測 2026-10）。回傳不含 page 的 URL。"""
     by_region: dict[int, list[int]] = {}
     for d in districts:
@@ -248,7 +264,8 @@ def build_queries(cfg: dict, districts: list[dict], price: dict) -> list[str]:
         for kind in cfg.get("kinds", [1, 2]):
             urls.append(
                 f"{BASE}/list?region={region}&section={','.join(map(str, sections))}&kind={kind}"
-                f"&rentprice={price['min']},{price['max']}&order=posttime&orderType=desc"
+                f"&rentprice={price['min']},{price['max']}{must_params(must or {}, int(kind))}"
+                f"&order=posttime&orderType=desc"
             )
     return urls
 
@@ -259,11 +276,12 @@ def fetch(ctx: dict) -> list[Listing]:
     price = ctx["cfg"]["price"]
     keywords = ctx["cfg"]["subsidy_keywords"]
     known: set[str] = ctx["known_ids"]
+    must = ctx["cfg"].get("must_have") or {}
     session = creq.Session(impersonate="chrome")
     results: dict[str, Listing] = {}
     used_css = False
     first_request = True
-    for base_url in build_queries(cfg, districts, price):
+    for base_url in build_queries(cfg, districts, price, must):
         for page in range(1, int(cfg.get("pages", 2)) + 1):
             if not first_request:
                 _sleep(cfg)
@@ -293,6 +311,7 @@ def fetch(ctx: dict) -> list[Listing]:
             for l in page_listings:
                 if l.price and not (price["min"] <= l.price <= price["max"]):
                     continue
+                l.extra["must_591"] = must_keys(must)   # 這筆是用必備條件篩過的查詢抓到的
                 results.setdefault(l.id, l)
             if len(page_listings) < 30:
                 break  # 已到最後一頁

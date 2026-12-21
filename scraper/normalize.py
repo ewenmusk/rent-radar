@@ -103,3 +103,36 @@ def has_excluded(text: str, keywords: Iterable[str]) -> bool:
 
 def clean_text(s: str) -> str:
     return re.sub(r"[ \t　]+", " ", re.sub(r"\r\n?|\n{2,}", "\n", s or "")).strip()
+
+
+# 必備條件的文字判斷（PTT／FB 用；591 走網站篩選）。先看否定詞，再看肯定詞。
+MUST_WORDS = {
+    "fridge": {
+        "no": ["無冰箱", "沒有冰箱", "不含冰箱", "冰箱自備", "自備冰箱", "冰箱需自備"],
+        "yes": ["冰箱"],
+    },
+    "cook": {
+        "no": ["不可開伙", "不能開伙", "禁止開伙", "無法開伙", "不開伙", "禁開伙", "不可炊", "禁炊", "不可煮", "禁止炊煮"],
+        "yes": ["開伙", "可炊", "可煮", "廚房", "流理台", "流理臺", "瓦斯爐", "電磁爐", "IH爐", "爐台", "爐具"],
+    },
+    "window": {
+        "no": ["無對外窗", "沒有對外窗", "無窗", "沒有窗", "無外窗", "暗房", "採光差"],
+        "yes": ["對外窗", "戶外窗", "外窗", "採光", "大窗", "窗戶", "落地窗", "有窗", "陽台", "陽臺"],
+    },
+}
+NAME_ZH = {"fridge": "冰箱", "window": "對外窗", "cook": "可開伙"}
+
+
+def must_missing(text: str, kind: str, must: dict) -> list[str]:
+    """回傳文字中沒提到（或明確說沒有）的必備條件。整層住家視為有對外窗。"""
+    text = text or ""
+    missing = []
+    for key, on in (must or {}).items():
+        if not on or key not in MUST_WORDS:
+            continue
+        if key == "window" and kind == "整層住家":
+            continue
+        w = MUST_WORDS[key]
+        if any(n in text for n in w["no"]) or not any(y in text for y in w["yes"]):
+            missing.append(key)
+    return missing
